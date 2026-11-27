@@ -8,9 +8,13 @@ from .trend_model import score_kernel
 def typical_turnaround(sessions):
     halls = defaultdict(list)
     for room in sorted(sessions,key=lambda turn:(turn.day,turn.key)):
+        if not room.observed:
+            continue  # 未完工回执的已耗时只是下限，不计入典型完工耗时
         halls[room.cohort].append(room.outcome)
     frozen = {name:median(duration[-7:]) for name,duration in halls.items()}
-    return frozen, median(turn.outcome for turn in sessions)
+    completed = [turn.outcome for turn in sessions if turn.observed]
+    typical = median(completed) if completed else median(turn.outcome for turn in sessions)
+    return frozen, typical
 
 
 def last_clean_minutes(record,show):

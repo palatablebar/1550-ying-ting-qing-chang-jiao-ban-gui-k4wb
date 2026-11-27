@@ -30,3 +30,7 @@ AI/ML · 传统ML · 中型
 | TRAP-44 | 校准样本不足 | 分派前转人工判读并保留原因 | `src/cinemaready/slot_backcheck/service.py` | `tests/test_slot_backcheck.py::test_empty_calibration_requires_review` |
 | TRAP-53 | 单条推断与混批 | 复用冻结参数，各条估计完全一致 | `src/cinemaready/cleanup_trend/service.py` | `tests/test_cleanup_trend.py::test_input_batch_invariance` |
 | TRAP-54 | 特征版本与模型不配对 | 拒绝继续推断并要求重拟合 | `src/cinemaready/cleanup_trend/service.py` | `tests/test_cleanup_trend.py::test_mismatched_model_input_version_fails` |
+| TRAP-57 | 未完工回执参与拟合 | 已耗时只作下限，只上抬不下拉 | `src/cinemaready/cleanup_trend/trend_model.py` | `tests/test_censored_receipts.py::test_censored_lower_bound_never_pulls_level_down` |
+| TRAP-58 | 截尾快照跨窗截止 | 沿用当时证据，不回填已截止窗口 | `src/cinemaready/turnover_calendar/service.py` | `tests/test_censored_receipts.py::test_late_censored_snapshot_keeps_as_of_evidence` |
+| TRAP-59 | 校准及回放的未完工回执 | 下限到开门线计超窗，未到留待确认，均不计完工误差 | `src/cinemaready/slot_backcheck/service.py` | `tests/test_censored_receipts.py::test_lower_bound_disposition_judges_against_door_line` |
+| TRAP-60 | 校准全是未完工回执 | 同类回执不足转人工判读且不扣工位 | `src/cinemaready/usher_windows/service.py` | `tests/test_censored_receipts.py::test_censored_only_calibration_defers_without_deducting_workstations` |

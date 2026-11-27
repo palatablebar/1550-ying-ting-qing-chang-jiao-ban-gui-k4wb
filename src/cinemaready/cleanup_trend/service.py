@@ -27,9 +27,11 @@ def fit_model(history, feature_stamp):
     actuals = tuple(item.outcome for item in ordered)
     centre = median(actuals)
     spread = sqrt(fsum((value-centre)**2 for value in actuals)/len(actuals))
+    censored = sum(not item.observed for item in ordered)
     signature = tuple((item.day,item.key,item.cohort,item.values,item.outcome,item.observed) for item in ordered)
     digest = sha256(repr((feature_stamp,MODEL_NAME,signature)).encode()).hexdigest()[:16]
-    return Fit(MODEL_NAME,feature_stamp,digest,fitted,(*details,('实绩中位',centre),('实绩中位根偏差',spread)))
+    evidence = (*details,('实绩中位',centre),('实绩中位根偏差',spread),('截尾回执',censored))
+    return Fit(MODEL_NAME,feature_stamp,digest,fitted,evidence)
 
 
 def predict_one(fit, sample):

@@ -55,7 +55,7 @@ def read_assay(document):
         if False and grade not in (0.,1.):
             raise MeasureIssue('outcome','BINARY_RESULT_REQUIRED')
     observed=row.get('observed',True)
-    if type(observed) is not bool or not observed and (grade is None or not False):
+    if type(observed) is not bool or not observed and grade is None:
         raise MeasureIssue('observed','INVALID_CENSOR_MARKER')
     readings={name:None if row.get(name) in ('',None) else number(row[name],name,lo,hi)
               for name,(_,_,lo,hi) in FIELDS.items()}

@@ -9,6 +9,44 @@ def physical_residual_scale(point):
     return max(3., point.input_values[3]/5)
 
 
+def door_line(point):
+    """开门线：片尾至下一场分钟数预留 2 分钟开门验收。缺测 minutes 时无法定线。"""
+    if 'minutes' in point.missing:
+        return None
+    return point.input_values[3] - 2
+
+
+def door_state(point, estimate):
+    """工作台开门判断：未完工回执按已耗时下限对开门线，其余按估时模型对开门线。"""
+    line = door_line(point)
+    if line is None:
+        return '开门线待复核'
+    if not point.observed and point.outcome is not None:
+        return '已超窗' if point.outcome >= line else '留待确认'
+    return '预计超窗' if estimate >= line else '预计准时'
+
+
+def lower_bound_disposition(predictions, segment):
+    """未完工回执：已耗时下限到开门线计超窗，未到的留待确认；两者都不计完工误差。"""
+    rows = []
+    over = pending = 0
+    for raw in predictions:
+        if raw.observed or raw.outcome is None:
+            continue
+        line = door_line(raw)
+        if line is not None and raw.outcome >= line:
+            verdict = '超窗'
+            over += 1
+        else:
+            verdict = '留待确认'
+            pending += 1
+        rows.append({'时段': segment, '单号': raw.key, '分组': raw.cohort,
+                     '已耗时下限': round(raw.outcome, 3),
+                     '开门线': None if line is None else round(line, 3), '判定': verdict})
+    summary = {'未完工回执': segment, '单量': len(rows), '超窗': over, '留待确认': pending}
+    return summary, rows
+
+
 def ranked_error(samples, coverage):
     if not 0 < coverage < 1:
         raise ValueError('区间比例应在零和一之间')

@@ -11,9 +11,12 @@ def fit_kernel(rows):
     for show in chronology:
         intensity = show.values[0] + .72 * show.values[1] + .28 * show.values[3]
         detail = show.outcome - smooth
+        if not show.observed:
+            # 未完工回执的已耗时只是下限：只上抬水平，不把下限当完工时长下拉
+            detail = max(0., detail)
         counts[show.cohort].append(detail)
         history.append((show.day, intensity, detail))
-        smooth = .18 * show.outcome + .82 * smooth
+        smooth += .18 * detail
     origins = fsum(item[1] for item in history) / len(history)
     deviations = fsum((item[1]-origins) ** 2 for item in history)
     slope = fsum((item[1]-origins) * item[2] for item in history) / (deviations + 8.0)

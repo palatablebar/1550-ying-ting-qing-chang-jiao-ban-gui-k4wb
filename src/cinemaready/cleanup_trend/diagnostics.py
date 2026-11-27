@@ -9,7 +9,7 @@ def explain_cleanup_trend(fit, calibration, replay, live):
     final_day, trend, center, slope, corridor = fit.parameters
     rows = []
     for zone, seasonal in corridor:
-        actual = [item for item in replay if item.cohort == zone and item.outcome is not None]
+        actual = [item for item in replay if item.cohort == zone and item.outcome is not None and item.observed]
         if not actual:
             continue
         hidden = [score_kernel(fit.parameters,item)[0]-item.outcome for item in actual]

@@ -40,7 +40,7 @@ def route_history(records, rule):
 
 
 def build_windows(records, rule=None):
-    active = rule or WindowRule.standard(allow_censor=False)
+    active = rule or WindowRule.standard()
     views = route_history(records, active)
     views.check_conservation(len(records))
     return views

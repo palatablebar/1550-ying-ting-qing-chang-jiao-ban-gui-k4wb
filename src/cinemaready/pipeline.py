@@ -62,8 +62,11 @@ def rows_for(plan, scored, vectors):
         else:
             driver = ' · '.join(f'{amount:+.2f}' for amount in point.contributions)
         interval = ('–' if job.lower is None else f'{job.lower:.2f}–{job.upper:.2f}')
+        line = calibration_service.door_line(point)
         order.append({'key': job.key, 'zone': job.cohort, 'estimate': job.estimate, 'interval': interval,
                       'state': job.state, 'cost': job.cost, 'reason': job.reason, 'evidence': job.summary,
+                      'door_line': None if line is None else round(line, 2),
+                      'door_state': calibration_service.door_state(point, job.estimate),
                       'drivers': driver, 'missing': len(point.missing), 'hits': list(job.rule_hits),
                       'measurements': dict(zip(('seats', 'filled', 'spill', 'minutes', 'bins', 'stairs'), point.input_values, strict=True)),
                       'unmeasured': list(point.missing), 'operations': feature_service.business_factors(vectors[job.key])})
@@ -84,7 +87,7 @@ def replay_metrics(report):
 class ShiftDossier:
     def __init__(self, request, as_of):
         self.raw_forms = request
-        self.calendar = replace(window_contract.WindowRule.standard(allow_censor=False),as_of=as_of)
+        self.calendar = replace(window_contract.WindowRule.standard(allow_censor=True),as_of=as_of)
         self.accepted = intake_service.load_samples(request,as_of)
         self.history = cohort_service.build_windows(self.accepted.entries,self.calendar)
         cohort_service.model_inputs(self.history)
@@ -139,6 +142,14 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
     operating_rows = dispatch_service.operating_ledger(row_list)
     overtime = calibration_service.boundary_diagnostics(evaluated, 15)
     sector = calibration_service.sector_replay(evaluated, 15)
+    censored_summary = []
+    censored_rows = []
+    for segment, title in (('calibration', '校准'), ('replay', '回放')):
+        summary, rows = calibration_service.lower_bound_disposition(estimates[segment], title)
+        censored_summary.append(summary)
+        censored_rows.extend(rows)
+    censored_total = sum(item['单量'] for item in censored_summary)
+    censored_note = '' if not censored_total else f" · 未完工回执 {censored_total} 条（超窗 {sum(item['超窗'] for item in censored_summary)}）"
     operating_shift = monitor_service.shop_floor_shift(features.train, features.live)
     field_evidence = audit_service.sign_field_evidence(row_list, allocation)
     features_glance = feature_service.feature_evidence(state) + feature_service.measure_review(features)
@@ -149,7 +160,7 @@ def execute(documents, capacity=12, mode='balanced', *, as_of=96):
         stage_at(1, f'拟合 {len(windows.train)} 条，校准 {len(windows.calibration)} 条，回放 {len(windows.replay)} 条', cohort_service.window_evidence(windows) + cohort_service.readiness_evidence(windows, as_of)),
         stage_at(2, '特征转换版本 ' + state.fingerprint, features_glance),
         stage_at(3, kernel.name, weight_rows + model_service.inspection_rows(kernel, features) + comparison_rows(scored)),
-        stage_at(4, f'{fitted_calibration.method} · {performance.status} · {performance.count} 条回放实绩', calibration_service.calibration_evidence(performance) + [overtime] + sector),
+        stage_at(4, f'{fitted_calibration.method} · {performance.status} · {performance.count} 条回放实绩{censored_note}', calibration_service.calibration_evidence(performance) + [overtime] + sector + censored_summary + censored_rows),
         stage_at(5, f'{drift.status} · {len(drift.domain)} 张单据需外推判读', monitor_service.shift_evidence(drift, coverage) + operating_shift),
         stage_at(6, f'本班占用 {allocation.capacity-allocation.balance} / {allocation.capacity} 个工位单位', dispatch_service.action_evidence(allocation) + dispatch_service.operating_group(checked_live, allocation)),
         stage_at(7, f'处置凭证 {closed.stamp} · 额度守恒', audit_service.reconciliation_evidence(closed) + field_evidence['执行业务单']),
